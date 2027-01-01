@@ -1,34 +1,86 @@
 # SIOS Bootloader
 
-SIOS Bootloader is an independent x86_64 UEFI bootloader
-written in Rust.
+## Introduction
 
-It provides a configurable boot environment capable of loading
-Linux kernels directly and executing compatible EFI applications.
+SIOS Bootloader is an independent open-source x86_64 UEFI
+bootloader developed by SIOS Corporation.
 
-## Design
+Written in Rust and architecture-specific assembly, SIOS
+provides a configurable pre-boot environment with native
+Linux kernel execution and EFI application chainloading.
 
-The runtime separates firmware access, storage management,
-boot configuration, display handling and operating system execution.
+The project implements its own memory management,
+rendering infrastructure, software compositor and user interface.
 
-Boot entries are represented independently of the active
-display backend.
+Version 2.5.0 introduces SIOS Moonrise, a software compositor
+designed to reduce unnecessary rendering operations in the
+pre-boot environment.
 
-## Display Compatibility
+The bootloader has been tested across multiple physical
+machines and virtualized UEFI environments.
 
-Starting with version 2.2.0, SIOS attempts graphical output
-through GOP and UGA.
+## Guides
 
-When graphical initialization or rendering fails, SIOS
-attempts to use the UEFI text console.
+- [Installation and upgrades](https://sios-corporation.github.io/sios-bootloader/docs/installation.html)
+- [Boot configuration](https://sios-corporation.github.io/sios-bootloader/docs/configuration.html)
+- [Runtime architecture](https://sios-corporation.github.io/sios-bootloader/docs/architecture.html)
+- [Releases](https://sios-corporation.github.io/sios-bootloader/releases.html)
 
-The active display backend does not change the configured
-boot target or its execution method.
+## Features
 
-## Execution Environment
+### Boot management
 
-SIOS operates without the Rust standard library and uses
-UEFI services during firmware-dependent initialization.
+- Native Linux kernel execution.
+- Linux EFI stub support.
+- EFI application chainloading.
+- Multiple boot entries.
+- Automatic boot countdown.
+- Multiple initrd images.
+- Configurable kernel command lines.
 
-Native Linux execution transitions to architecture-specific
-code after successful termination of UEFI boot services.
+### Graphics
+
+- SIOS Moonrise software compositor.
+- Incremental framebuffer updates.
+- Automatic damage tracking.
+- Graphical user interface.
+- Dedicated text-mode interface.
+- GOP and UGA support.
+- Automatic display fallback.
+
+### Firmware
+
+- GPT partition discovery.
+- UEFI filesystem access.
+- Physical memory management.
+- ACPI integration.
+- Native Linux boot parameter preparation.
+- Optional Secure Boot verification.
+
+### Keyboard controls
+
+| Key | Action |
+|---|---|
+| ↑ | Select previous entry |
+| ↓ | Select next entry |
+| Enter | Boot selected entry |
+| Esc | Cancel automatic boot |
+
+## Requirements
+
+| Component | Requirement |
+|---|---|
+| Processor | x86_64 |
+| Firmware | 64-bit UEFI |
+| Storage | Firmware-accessible filesystem |
+| Graphics | GOP or UGA |
+| Text mode | Functional UEFI console |
+| Native Linux | Compatible x86_64 bzImage |
+
+Graphical output is optional when a functional UEFI
+text console is available.
+
+Official prebuilt binaries require firmware settings
+that permit unsigned EFI applications.
+
+Legacy BIOS execution is currently unsupported.

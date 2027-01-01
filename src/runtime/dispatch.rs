@@ -1,10 +1,13 @@
 use crate::boot::{self, BootManager, BootTarget, StorageManager, x86_64::serial};
 
-use super::{console, error::RuntimeResult, menu, native::NativeBootRequest};
+use super::{
+    console, error::RuntimeResult, menu, native::NativeBootRequest, secure::SecureBootManager,
+};
 
 pub(super) fn run(
     mut manager: BootManager,
     mut storage: StorageManager,
+    policy: SecureBootManager,
 ) -> RuntimeResult<NativeBootRequest> {
     let mut timeout = manager.timeout_seconds();
 
@@ -24,9 +27,11 @@ pub(super) fn run(
             entry.kind(),
         ));
 
+        policy.__sios_revalidate()?;
+
         match entry.target() {
             BootTarget::LinuxNative(target) => {
-                match NativeBootRequest::load(&mut storage, target) {
+                match NativeBootRequest::load(&mut storage, target, entry.id().value(), &policy) {
                     Ok(request) => {
                         return Ok(request);
                     }
@@ -37,6 +42,16 @@ pub(super) fn run(
                         message = error.stage;
                     }
                 }
+            }
+
+            BootTarget::LinuxEfiStub(_) if policy.enabled() => {
+                message = "Secure Boot: use native Linux instead of stub";
+            }
+
+            BootTarget::EfiChainload(target)
+                if policy.enabled() && target.load_options().is_some() =>
+            {
+                message = "Secure Boot: EFI load options blocked";
             }
 
             BootTarget::LinuxEfiStub(target) | BootTarget::EfiChainload(target) => {

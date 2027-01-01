@@ -1,41 +1,21 @@
 use uefi::{
-    Handle,
-    Result,
-
-    boot::{
-        self,
-        OpenProtocolAttributes,
-        OpenProtocolParams,
-        ScopedProtocol,
-    },
-
-    proto::{
-        ProtocolPointer,
-        console::gop::GraphicsOutput,
-    },
+    Handle, Result,
+    boot::{self, OpenProtocolAttributes, OpenProtocolParams, ScopedProtocol},
+    proto::{ProtocolPointer, console::gop::GraphicsOutput},
 };
 
 use crate::{
     boot::x86_64::serial,
-
-    graphics::{
-        FrameBuffer,
-        uga::UgaDraw,
-    },
+    graphics::{FrameBuffer, uga::UgaDraw},
 };
 
-pub fn open_graphics_output()
-    -> Result<ScopedProtocol<GraphicsOutput>>
-{
-    let handle =
-        boot::get_handle_for_protocol::<GraphicsOutput>()?;
+pub fn open_graphics_output() -> Result<ScopedProtocol<GraphicsOutput>> {
+    let handle = boot::get_handle_for_protocol::<GraphicsOutput>()?;
 
     __sios_open_display(handle)
 }
 
-fn __sios_open_display<P: ProtocolPointer>(
-    handle: Handle,
-) -> Result<ScopedProtocol<P>> {
+fn __sios_open_display<P: ProtocolPointer>(handle: Handle) -> Result<ScopedProtocol<P>> {
     let params = OpenProtocolParams {
         handle,
 
@@ -44,31 +24,18 @@ fn __sios_open_display<P: ProtocolPointer>(
         controller: None,
     };
 
-    unsafe {
-        boot::open_protocol::<P>(
-            params,
-            OpenProtocolAttributes::GetProtocol,
-        )
-    }
+    unsafe { boot::open_protocol::<P>(params, OpenProtocolAttributes::GetProtocol) }
 }
 
 pub(crate) fn with_graphics<T>(
-    mut attempt: impl FnMut(
-        &mut FrameBuffer<'_>,
-    ) -> Option<T>,
+    mut attempt: impl FnMut(&mut FrameBuffer<'_>) -> Option<T>,
 ) -> Option<T> {
-    for handle in boot::find_handles::<GraphicsOutput>()
-        .unwrap_or_default()
-    {
-        let Ok(mut output) =
-            __sios_open_display::<GraphicsOutput>(handle)
-        else {
+    for handle in boot::find_handles::<GraphicsOutput>().unwrap_or_default() {
+        let Ok(mut output) = __sios_open_display::<GraphicsOutput>(handle) else {
             continue;
         };
 
-        let Ok(mut framebuffer) =
-            FrameBuffer::new(&mut output)
-        else {
+        let Ok(mut framebuffer) = FrameBuffer::new(&mut output) else {
             continue;
         };
 
@@ -83,18 +50,12 @@ pub(crate) fn with_graphics<T>(
         }
     }
 
-    for handle in boot::find_handles::<UgaDraw>()
-        .unwrap_or_default()
-    {
-        let Ok(mut output) =
-            __sios_open_display::<UgaDraw>(handle)
-        else {
+    for handle in boot::find_handles::<UgaDraw>().unwrap_or_default() {
+        let Ok(mut output) = __sios_open_display::<UgaDraw>(handle) else {
             continue;
         };
 
-        let Ok(mut framebuffer) =
-            FrameBuffer::__sios_uga_open(&mut output)
-        else {
+        let Ok(mut framebuffer) = FrameBuffer::__sios_uga_open(&mut output) else {
             continue;
         };
 

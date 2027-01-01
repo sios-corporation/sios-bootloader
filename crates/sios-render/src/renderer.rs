@@ -66,6 +66,7 @@ pub struct Renderer<'fb, 'gop> {
     framebuffer: &'fb mut FrameBuffer<'gop>,
 
     screen: Rect,
+    limit: Rect,
     clip: Rect,
 }
 
@@ -80,6 +81,7 @@ impl<'fb, 'gop> Renderer<'fb, 'gop> {
         Self {
             framebuffer,
             screen,
+            limit: screen,
             clip: screen,
         }
     }
@@ -98,17 +100,49 @@ impl<'fb, 'gop> Renderer<'fb, 'gop> {
 
     pub fn set_clip(&mut self, rect: Rect) {
         self.clip = self
-            .screen
+            .limit
             .intersection(rect)
             .unwrap_or(Rect::new(0, 0, 0, 0));
     }
 
     pub fn reset_clip(&mut self) {
-        self.clip = self.screen;
+        self.clip = self.limit;
     }
 
     pub fn clear(&mut self, color: Color) {
-        self.framebuffer.clear(color);
+        if self.clip == self.screen {
+            self.framebuffer.clear(color);
+        } else {
+            let rect = self.clip;
+
+            self.framebuffer.fill_rect(
+                rect.x as usize,
+                rect.y as usize,
+                rect.width as usize,
+                rect.height as usize,
+                color,
+            );
+        }
+    }
+
+    pub(super) fn intersects(&self, rect: Rect) -> bool {
+        self.clip.intersection(rect).is_some()
+    }
+
+    pub fn region(&mut self, rect: Rect) -> Renderer<'_, 'gop> {
+        let limit = self
+            .clip
+            .intersection(rect)
+            .unwrap_or(Rect::new(0, 0, 0, 0));
+
+        Renderer {
+            framebuffer: &mut *self.framebuffer,
+
+            screen: self.screen,
+
+            limit,
+            clip: limit,
+        }
     }
 
     #[inline]
@@ -159,194 +193,143 @@ impl<'fb, 'gop> Renderer<'fb, 'gop> {
             return;
         }
 
-        let right = visible.x as i64 + visible.width as i64;
-        let bottom = visible.y as i64 + visible.height as i64;
+        self.framebuffer.blend_rect(visible, color);
+    }
 
-        for y in visible.y as i64..bottom {
-            for x in visible.x as i64..right {
-                self.blend_pixel_unchecked(x as i32, y as i32, color);
-            }
+    #[inline]
+    pub(super) fn raster_rows(
+        &mut self,
+        rect: Rect,
+
+        draw: impl FnMut(usize, usize, &mut [uefi::proto::console::gop::BltPixel]),
+    ) {
+        if let Some(visible) = self.clip.intersection(rect) {
+            self.framebuffer.__sios_raster_rows(visible, draw);
         }
     }
 
-    pub fn draw_rect(&mut self, rect: Rect, color: Color) {
-        if rect.is_empty() {
-            return;
-        }
+    pub fn shade(&mut self, rect: Rect, mut effect: impl FnMut(Point, Color) -> Color) {
+        self.raster_rows(rect, |x, y, row| {
+            for (dx, pixel) in row.iter_mut().enumerate() {
+                let color = effect(
+                    Point::new((x + dx) as i32, y as i32),
+                    Color::rgb(pixel.red, pixel.green, pixel.blue),
+                );
 
-        let Some(visible) = rect.intersection(self.clip) else {
-            return;
-        };
-
-        let right = rect.x as i64 + rect.width as i64 - 1;
-        let bottom = rect.y as i64 + rect.height as i64 - 1;
-
-        let right = right.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
-        let bottom = bottom.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
-
-        for x in visible.x..(visible.x + visible.width as i32) {
-            self.draw_pixel(x, rect.y, color);
-
-            if rect.height > 1 {
-                self.draw_pixel(x, bottom, color);
+                super::framebuffer::blend(pixel, color);
             }
+        });
+    }
+
+    pub fn draw_rect(&mut self, rect: Rect, color: Color) {
+        if rect.is_empty() || !self.intersects(rect) {
+            return;
         }
 
-        for y in visible.y..(visible.y + visible.height as i32) {
-            self.draw_pixel(rect.x, y, color);
+        let w = rect.width;
+        let h = rect.height;
 
-            if rect.width > 1 {
-                self.draw_pixel(right, y, color);
+        self.fill_rect(Rect::new(rect.x, rect.y, w, 1), color);
+
+        if h > 1 {
+            let bottom = (i64::from(rect.y) + i64::from(h) - 1).min(i32::MAX as i64) as i32;
+
+            self.fill_rect(Rect::new(rect.x, bottom, w, 1), color);
+        }
+
+        if h > 2 {
+            let y = rect.y.saturating_add(1);
+
+            self.fill_rect(Rect::new(rect.x, y, 1, h - 2), color);
+
+            if w > 1 {
+                let right = (i64::from(rect.x) + i64::from(w) - 1).min(i32::MAX as i64) as i32;
+
+                self.fill_rect(Rect::new(right, y, 1, h - 2), color);
             }
         }
     }
 
     pub fn draw_line(&mut self, start: Point, end: Point, color: Color) {
-        let Some((mut x0, mut y0, x1, y1)) = self.clip_line(start, end) else {
+        if self.clip.is_empty() || color.a == 0 {
             return;
+        }
+
+        let steep = start.y.abs_diff(end.y) > start.x.abs_diff(end.x);
+
+        let axes = |p: Point| {
+            if steep {
+                (i64::from(p.y), i64::from(p.x))
+            } else {
+                (i64::from(p.x), i64::from(p.y))
+            }
         };
 
-        let dx = (x1 - x0).abs();
-        let sx = if x0 < x1 { 1 } else { -1 };
+        let (a, b) = axes(start);
+        let (c, d) = axes(end);
 
-        let dy = -(y1 - y0).abs();
-        let sy = if y0 < y1 { 1 } else { -1 };
+        let (lo, edge) = axes(Point::new(self.clip.x, self.clip.y));
 
-        let mut error = dx + dy;
+        let (len, cross) = if steep {
+            (self.clip.height, self.clip.width)
+        } else {
+            (self.clip.width, self.clip.height)
+        };
 
-        loop {
-            self.draw_pixel(x0 as i32, y0 as i32, color);
+        let hi = lo + i64::from(len) - 1;
 
-            if x0 == x1 && y0 == y1 {
-                break;
-            }
-
-            let twice_error = error * 2;
-
-            if twice_error >= dy {
-                error += dy;
-                x0 += sx;
-            }
-
-            if twice_error <= dx {
-                error += dx;
-                y0 += sy;
-            }
-        }
-    }
-
-    fn clip_line(&self, start: Point, end: Point) -> Option<(i64, i64, i64, i64)> {
-        if self.clip.is_empty() {
-            return None;
+        if b.max(d) < edge || b.min(d) >= edge + i64::from(cross) {
+            return;
         }
 
-        const LEFT: u8 = 1;
-        const RIGHT: u8 = 2;
-        const TOP: u8 = 4;
-        const BOTTOM: u8 = 8;
+        let left = a.min(c).max(lo);
+        let right = a.max(c).min(hi);
 
-        let min_x = self.clip.x as i64;
-        let min_y = self.clip.y as i64;
+        if left > right {
+            return;
+        }
 
-        let max_x = min_x + self.clip.width as i64 - 1;
-        let max_y = min_y + self.clip.height as i64 - 1;
+        if b == d {
+            let n = (right - left + 1) as u32;
 
-        let mut x0 = start.x as i64;
-        let mut y0 = start.y as i64;
-
-        let mut x1 = end.x as i64;
-        let mut y1 = end.y as i64;
-
-        for _ in 0..8 {
-            let mut code0 = 0;
-            let mut code1 = 0;
-
-            if x0 < min_x {
-                code0 |= LEFT;
-            } else if x0 > max_x {
-                code0 |= RIGHT;
-            }
-
-            if y0 < min_y {
-                code0 |= TOP;
-            } else if y0 > max_y {
-                code0 |= BOTTOM;
-            }
-
-            if x1 < min_x {
-                code1 |= LEFT;
-            } else if x1 > max_x {
-                code1 |= RIGHT;
-            }
-
-            if y1 < min_y {
-                code1 |= TOP;
-            } else if y1 > max_y {
-                code1 |= BOTTOM;
-            }
-
-            if (code0 | code1) == 0 {
-                return Some((x0, y0, x1, y1));
-            }
-
-            if (code0 & code1) != 0 {
-                return None;
-            }
-
-            let code = if code0 != 0 { code0 } else { code1 };
-
-            let (new_x, new_y) = if code & TOP != 0 {
-                let denominator = y1 - y0;
-
-                if denominator == 0 {
-                    return None;
-                }
-
-                let numerator = ((x1 - x0) as i128 * (min_y - y0) as i128) / denominator as i128;
-
-                (i64::try_from(x0 as i128 + numerator).ok()?, min_y)
-            } else if code & BOTTOM != 0 {
-                let denominator = y1 - y0;
-
-                if denominator == 0 {
-                    return None;
-                }
-
-                let numerator = ((x1 - x0) as i128 * (max_y - y0) as i128) / denominator as i128;
-
-                (i64::try_from(x0 as i128 + numerator).ok()?, max_y)
-            } else if code & RIGHT != 0 {
-                let denominator = x1 - x0;
-
-                if denominator == 0 {
-                    return None;
-                }
-
-                let numerator = ((y1 - y0) as i128 * (max_x - x0) as i128) / denominator as i128;
-
-                (max_x, i64::try_from(y0 as i128 + numerator).ok()?)
+            let rect = if steep {
+                Rect::new(b as i32, left as i32, 1, n)
             } else {
-                let denominator = x1 - x0;
-
-                if denominator == 0 {
-                    return None;
-                }
-
-                let numerator = ((y1 - y0) as i128 * (min_x - x0) as i128) / denominator as i128;
-
-                (min_x, i64::try_from(y0 as i128 + numerator).ok()?)
+                Rect::new(left as i32, b as i32, n, 1)
             };
 
-            if code == code0 {
-                x0 = new_x;
-                y0 = new_y;
-            } else {
-                x1 = new_x;
-                y1 = new_y;
-            }
+            self.fill_rect(rect, color);
+
+            return;
         }
 
-        None
+        let major = a.abs_diff(c);
+        let minor = b.abs_diff(d);
+
+        let step = (c - a).signum();
+        let drift = (d - b).signum();
+
+        let mut x = a.clamp(left, right);
+
+        let phase = x.abs_diff(a) * minor + major / 2;
+
+        let mut y = b + drift * (phase / major) as i64;
+
+        let mut error = phase % major;
+
+        for _ in left..=right {
+            let (px, py) = if steep { (y, x) } else { (x, y) };
+
+            self.draw_pixel(px as i32, py as i32, color);
+
+            x += step;
+            error += minor;
+
+            if error >= major {
+                error -= major;
+                y += drift;
+            }
+        }
     }
 
     pub fn draw_circle(&mut self, center: Point, radius: u32, color: Color) {
@@ -385,9 +368,13 @@ impl<'fb, 'gop> Renderer<'fb, 'gop> {
         let radius = radius as i64;
         let radius_squared = (radius * radius) as u64;
 
-        for dy in -radius..=radius {
+        let top = i64::from(self.clip.y) - i64::from(center.y);
+
+        let end = top + i64::from(self.clip.height);
+
+        for dy in top.max(-radius)..end.min(radius + 1) {
             let remaining = radius_squared - (dy * dy) as u64;
-            let dx = integer_sqrt(remaining) as i64;
+            let dx = remaining.isqrt() as i64;
 
             let y = center.y as i64 + dy;
 
@@ -424,11 +411,42 @@ impl<'fb, 'gop> Renderer<'fb, 'gop> {
             (center_x + x, center_y - y),
         ];
 
-        for (x, y) in points {
-            if let (Ok(x), Ok(y)) = (i32::try_from(x), i32::try_from(y)) {
+        for (index, (px, py)) in points.into_iter().enumerate() {
+            if (x == y || y == 0) && points[..index].contains(&(px, py)) {
+                continue;
+            }
+
+            if let (Ok(x), Ok(y)) = (i32::try_from(px), i32::try_from(py)) {
                 self.draw_pixel(x, y, color);
             }
         }
+    }
+
+    pub fn opaque_layer(&mut self, rect: Rect, radius: u32, color: Color, base: Color) {
+        use super::framebuffer::__sios_fill;
+
+        use uefi::proto::console::gop::BltPixel;
+
+        let fg = BltPixel::new(color.r, color.g, color.b);
+
+        let bg = BltPixel::new(base.r, base.g, base.b);
+
+        self.raster_rows(self.clip, |x, y, row| {
+            let Some((left, right)) = rounded_rect_span(rect, radius, y as i64) else {
+                __sios_fill(row, bg);
+                return;
+            };
+
+            let left = (left - x as i64).clamp(0, row.len() as i64) as usize;
+
+            let right = (right - x as i64).clamp(0, row.len() as i64) as usize;
+
+            __sios_fill(&mut row[..left], bg);
+
+            __sios_fill(&mut row[left..right], fg);
+
+            __sios_fill(&mut row[right..], bg);
+        });
     }
 
     pub fn fill_rounded_rect(&mut self, rect: Rect, radius: u32, color: Color) {
@@ -438,9 +456,26 @@ impl<'fb, 'gop> Renderer<'fb, 'gop> {
 
         let radius = radius.min(rect.width / 2).min(rect.height / 2);
 
-        let bottom = visible.y as i64 + visible.height as i64;
+        let mid_top = i64::from(rect.y) + i64::from(radius);
 
-        for y in visible.y as i64..bottom {
+        let mid_end = i64::from(rect.y) + i64::from(rect.height) - i64::from(radius);
+
+        let start = i64::from(visible.y);
+
+        let end = start + i64::from(visible.height);
+
+        let top = mid_top.clamp(start, end);
+
+        let bottom = mid_end.clamp(start, end);
+
+        if bottom > top {
+            self.fill_rect(
+                Rect::new(visible.x, top as i32, visible.width, (bottom - top) as u32),
+                color,
+            );
+        }
+
+        for y in (start..top).chain(bottom..end) {
             if let Some((left, right)) = rounded_rect_span(rect, radius, y) {
                 self.fill_horizontal_span(y as i32, left, right, color);
             }
@@ -530,25 +565,13 @@ fn rounded_rect_span(rect: Rect, radius: u32, y: i64) -> Option<(i64, i64)> {
         0
     };
 
+    if dy == 0 {
+        return Some((left, left + width));
+    }
+
     let remaining = radius * radius - dy * dy;
 
-    let dx = integer_sqrt(remaining as u64) as i64;
+    let dx = (remaining as u64).isqrt() as i64;
 
     Some((left + radius - dx, left + width - radius + dx))
-}
-
-fn integer_sqrt(value: u64) -> u64 {
-    if value < 2 {
-        return value;
-    }
-
-    let mut current = value;
-    let mut next = (current + 1) / 2;
-
-    while next < current {
-        current = next;
-        next = (current + value / current) / 2;
-    }
-
-    current
 }

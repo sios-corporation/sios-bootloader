@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-    Native Linux Boot • EFI Chainloading • Graphical and Text Interfaces
+    Native Linux Boot • EFI Chainloading • Moonrise • Secure Boot
 </p>
 
 <p align="center">
-    <img src="https://img.shields.io/github/v/release/sios-corporation/sios-bootloader?style=for-the-badge&color=a78bfa" alt="Latest Release">
+    <img src="https://img.shields.io/github/v/release/sios-corporation/sios-bootloader?style=for-the-badge&color=a78bfa" alt="Release">
     <img src="https://img.shields.io/badge/Rust-2024-e78a4e?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
     <img src="https://img.shields.io/badge/Architecture-x86__64-8973de?style=for-the-badge" alt="Architecture">
     <img src="https://img.shields.io/badge/Firmware-UEFI-7089cf?style=for-the-badge" alt="Firmware">
@@ -33,219 +33,182 @@
 </p>
 
 <p align="center">
-    <a href="https://sios-corporation.github.io/sios-bootloader/">
-        <strong>Website</strong>
-    </a>
-    &nbsp;•&nbsp;
-    <a href="https://sios-corporation.github.io/sios-bootloader/docs/">
-        <strong>Documentation</strong>
-    </a>
-    &nbsp;•&nbsp;
-    <a href="https://sios-corporation.github.io/sios-bootloader/docs/installation.html">
-        <strong>Installation</strong>
-    </a>
-    &nbsp;•&nbsp;
-    <a href="https://sios-corporation.github.io/sios-bootloader/docs/configuration.html">
-        <strong>Configuration</strong>
-    </a>
-    &nbsp;•&nbsp;
-    <a href="https://sios-corporation.github.io/sios-bootloader/docs/architecture.html">
-        <strong>Architecture</strong>
-    </a>
-    &nbsp;•&nbsp;
-    <a href="https://github.com/sios-corporation/sios-bootloader/releases">
-        <strong>Releases</strong>
-    </a>
-</p>
-
-<p align="center">
-    <a href="https://github.com/sios-corporation/sios-bootloader/releases/latest">
-        <img
-            src="https://img.shields.io/badge/Download-Latest_Release-8957e5?style=for-the-badge&logo=github&logoColor=white"
-            alt="Download Latest Release"
-        >
-    </a>
+    <a href="https://sios-corporation.github.io/sios-bootloader/">Website</a>
+    ·
+    <a href="https://sios-corporation.github.io/sios-bootloader/docs/">Documentation</a>
+    ·
+    <a href="https://sios-corporation.github.io/sios-bootloader/docs/installation.html">Installation</a>
+    ·
+    <a href="https://github.com/sios-corporation/sios-bootloader/releases">Releases</a>
 </p>
 
 ---
 
 ## Overview
 
-**SIOS Bootloader** is an independent, open-source x86_64 UEFI
-bootloader developed by SIOS Corporation.
+SIOS Bootloader is an independent, open-source x86_64 UEFI
+bootloader written in Rust and architecture-specific assembly.
 
-Written in Rust and architecture-specific assembly, SIOS implements
-native Linux kernel loading, EFI application chainloading,
-physical memory management, storage discovery and a configurable
-boot environment.
+It provides native Linux kernel execution, EFI application
+chainloading, physical memory management, storage discovery
+and a configurable graphical boot environment.
 
-SIOS can transfer execution directly to a compatible Linux kernel
-through the x86 Linux boot protocol.
+SIOS operates in a `no_std` environment and implements its own
+rendering infrastructure, software compositor and user interface.
 
-The bootloader operates in a `no_std` environment and provides
-its own graphics infrastructure, UI components, boot management
-and architecture-specific execution routines.
+## SIOS Bootloader 2.5.0 — Moonrise
 
-## What's New in v2.2.0
+> Before the kernel, there is light.
 
-### Graphics Compatibility & Text Mode Support
+Version 2.5.0 represents one of the most significant architectural
+updates in the project's history.
 
-Version 2.2.0 expands display compatibility through automatic
-selection of available UEFI graphics protocols and a text-mode
-fallback interface.
+The release introduces an independent software compositor,
+a redesigned rendering architecture, incremental interface
+updates and optional Secure Boot infrastructure.
 
-- UEFI Universal Graphics Adapter support.
-- Dedicated GOP and UGA graphics backends.
-- Automatic graphics protocol selection.
-- UEFI text console fallback.
-- Centered text-mode boot menu.
-- Shared boot selection and countdown logic.
-- Improved display diagnostics through serial output.
-- Graphics subsystem restructuring.
+### Major changes
 
-Display selection is performed automatically during runtime.
+- SIOS Moonrise software compositor.
+- Independent rendering crate.
+- Automatic damage tracking.
+- Incremental framebuffer updates.
+- Layer composition and occlusion detection.
+- Redesigned UI architecture.
+- Dedicated text-only executable.
+- Optional boot manifest verification.
+- Expanded hardware testing.
+- Internal architecture improvements.
 
 ## Screenshots
 
-### Boot Menu
+### Graphical Boot Menu
 
-<p align="center">
-    <img
-        src="assets/boot-menu.png"
-        width="900"
-        alt="SIOS Bootloader Graphical Boot Menu"
-    >
-</p>
+![Graphical boot menu](assets/boot-menu.png)
 
-### TUI Boot Menu
+### Text Mode
 
-<p align="center">
-    <img
-        src="assets/tui-boot-menu.png"
-        width="640"
-        alt="SIOS Bootloader Text Mode Boot Menu"
-    >
-</p>
+![Text boot menu](assets/tui-boot-menu.png)
 
 ### Native Linux Boot
 
-<p align="center">
-    <img
-        src="assets/boot-test.png"
-        width="900"
-        alt="SIOS Bootloader Native Linux Kernel Handoff"
-    >
-</p>
+![Native Linux boot](assets/boot-test.png)
 
 ## Features
 
 ### Boot Management
 
-- Native Linux kernel loading.
+- Native x86_64 Linux kernel execution.
 - Linux EFI stub execution.
 - EFI application chainloading.
-- Multiple configurable boot entries.
-- Default boot entry selection.
-- Automatic boot countdown.
-- Configurable kernel command line.
-- Multiple initrd image support.
+- Multiple boot entries.
+- Configurable automatic boot.
+- Multiple initrd images.
+- Custom kernel command lines.
+- Root filesystem UUID support.
 
 ### Firmware and Storage
 
-- x86_64 UEFI execution.
 - UEFI filesystem access.
-- Block device discovery.
 - GPT partition discovery.
+- Block device enumeration.
 - Storage volume selection.
-- EFI System Table preservation.
 - ACPI RSDP discovery.
+- EFI System Table preservation.
 - UEFI memory map handling.
 
 ### Memory Management
 
 - Physical page allocation.
-- Linux kernel placement.
-- Initrd placement.
+- Kernel and initrd placement.
 - Four-level paging.
 - Five-level paging support.
 - E820 memory map generation.
-- Transition page table construction.
-- Native kernel execution handoff.
+- Transition page tables.
+- Native Linux execution handoff.
 
-### Graphics and User Interface
+### Graphics
 
-- Graphics Output Protocol (GOP).
-- Universal Graphics Adapter (UGA).
-- UEFI text-mode interface (TUI).
-- Automatic display fallback.
-- Framebuffer rendering.
-- Software graphics composition.
-- Custom UI widgets.
-- Keyboard navigation.
+- SIOS Moonrise compositor.
+- Buffered software rendering.
+- Automatic damage tracking.
+- Incremental text updates.
+- Layer-based composition.
+- GOP and UGA output.
+- UEFI text console fallback.
+- Custom interface widgets.
 
-## Display Architecture
+## SIOS Moonrise
 
-SIOS automatically attempts available display backends
-in the following order.
+Moonrise is a software compositor designed for the pre-boot
+environment.
 
-```mermaid
-flowchart TD
-    A["UEFI Initialization"] --> B["GOP"]
-    B -->|Available and functional| C["Graphical Boot Menu"]
-    B -->|Unavailable or failed| D["UGA"]
-    D -->|Available and functional| C
-    D -->|Unavailable or failed| E["UEFI Text Console"]
-    E -->|Functional| F["TUI Boot Menu"]
-    E -->|Unavailable| G["Display Error"]
-    C --> H["Boot Manager"]
-    F --> H
-```
+It compares the current scene with the previous frame,
+identifies changed regions and schedules the necessary
+rendering operations.
 
-| Backend | Interface | Purpose |
-|---|---|---|
-| GOP | Graphical | Primary UEFI graphics output |
-| UGA | Graphical | Alternative firmware graphics output |
-| TUI | Text | Firmware text console fallback |
+When a countdown digit changes, Moonrise can update only
+the affected portion of the label.
 
-The graphical and text interfaces share boot selection,
-keyboard input and automatic boot behavior.
+Unchanged scenes can skip framebuffer presentation entirely.
 
-The text interface requires a functional UEFI text console.
+The graphical infrastructure is separated into two crates.
 
-## Supported Boot Targets
+| Crate | Responsibility |
+|---|---|
+| `sios-render` | Rasterization, framebuffer management and display backends |
+| `sios-moonrise` | Composition, layer management and damage tracking |
 
-| Target | Configuration type | Required field |
-|---|---|---|
-| Native Linux | `linux` | `kernel` |
-| Linux EFI Stub | `stub` | `image` |
-| EFI Chainloading | `efi` | `image` |
+## Hardware Compatibility
 
-## System Requirements
+SIOS is designed for x86_64 systems with compatible 64-bit
+UEFI firmware.
+
+The bootloader has been tested on multiple physical machines
+with different hardware configurations and in QEMU with OVMF.
 
 | Component | Requirement |
 |---|---|
 | Architecture | x86_64 |
 | Firmware | 64-bit UEFI |
 | Display | GOP, UGA or functional UEFI text console |
-| Storage | UEFI-accessible filesystem |
-| Native Linux | Compatible x86 Linux boot protocol |
-| EFI Applications | Compatible x86_64 EFI executable |
+| Storage | Firmware-accessible filesystem |
+| Linux | Compatible x86_64 bzImage |
 
 Legacy BIOS execution is currently unsupported.
 
-Official unsigned binaries require firmware settings that
-permit their execution.
+## Secure Boot
 
-## Installation
+SIOS provides optional Secure Boot support for custom builds.
 
-Download the latest release from
+The implementation supports EFI executable signing and
+Ed25519-based verification of native Linux boot components.
+
+The signing infrastructure includes:
+
+- Boot configuration verification.
+- Linux kernel integrity verification.
+- Combined initrd verification.
+- Kernel command-line verification.
+- Dedicated `sios-sign` utility.
+
+Official prebuilt EFI binaries are unsigned and intended
+for systems with Secure Boot disabled.
+
+See the [installation guide](docs/installation.md)
+for custom Secure Boot builds.
+
+## Downloads
+
+Download the latest version from
 [GitHub Releases](https://github.com/sios-corporation/sios-bootloader/releases/latest).
 
-| File | Purpose |
+| File | Description |
 |---|---|
-| `BOOTX64.EFI` | Bootloader executable |
-| `config.sios` | Example boot configuration |
-| `SHA256SUMS` | File integrity checksums |
+| `BOOTX64.EFI` | Graphical bootloader with text fallback |
+| `BOOTX64.tui.EFI` | Dedicated text-only bootloader |
+| `config.sios` | Example configuration |
+| `SHA256SUMS` | File checksums |
 
 Verify the downloaded files before installation.
 
@@ -253,7 +216,10 @@ Verify the downloaded files before installation.
 sha256sum -c SHA256SUMS
 ```
 
-### EFI System Partition Layout
+## Installation
+
+Install the selected executable and configuration on the
+EFI System Partition.
 
 ```text
 EFI/
@@ -263,139 +229,55 @@ EFI/
         └── config.sios
 ```
 
-For a fresh installation with the EFI system partition
-mounted at `/boot`:
+The text-only executable must also be installed under
+the name `BOOTX64.EFI`.
 
-```bash
-sudo mkdir -p /boot/EFI/SIOS/cfg
+Replace the example configuration with values appropriate
+for your operating system.
 
-sudo cp -n BOOTX64.EFI /boot/EFI/SIOS/
+Keep an alternative working boot entry during installation
+and upgrades.
 
-sudo cp -n config.sios /boot/EFI/SIOS/cfg/
-
-sync
-```
-
-Update the example configuration to match your local system
-before attempting to boot.
-
-Keep a working alternative boot entry and back up your
-existing EFI files.
-
-See the
-[Installation Guide](https://sios-corporation.github.io/sios-bootloader/docs/installation.html)
-for firmware entry registration and upgrade instructions.
-
-## Configuration
-
-SIOS Bootloader reads its configuration from:
-
-```text
-/EFI/SIOS/cfg/config.sios
-```
-
-### Example
-
-```text
-boot {
-    default: 1
-
-    timeout {
-        id: "boot-timeout"
-        duration: 15s
-        text: "Boot in {timeout}s"
-    }
-
-    entry {
-        id: 1
-        type: linux
-        text: "Arch Linux"
-        button: "arch-linux"
-
-        volume: "self"
-
-        kernel: "/vmlinuz-linux"
-        initrd: "/initramfs-linux.img"
-
-        root-uuid: "01234567-89ab-4cde-8123-456789abcdef"
-
-        args: "rw loglevel=3 quiet"
-    }
-
-    entry {
-        id: 2
-        type: efi
-        text: "Windows Boot Manager"
-        button: "windows"
-
-        volume: "auto"
-
-        image: "/EFI/Microsoft/Boot/bootmgfw.efi"
-    }
-}
-```
-
-Replace the example root filesystem UUID, kernel paths
-and volume selectors with values appropriate for your system.
-
-The `root-uuid` field accepts the UUID value without
-the `UUID=` prefix.
-
-See the
-[Configuration Reference](https://sios-corporation.github.io/sios-bootloader/docs/configuration.html)
-for available options.
+Read the [installation guide](docs/installation.md)
+before modifying your boot environment.
 
 ## Keyboard Controls
 
 | Key | Action |
 |---|---|
-| `↑` | Select previous entry |
-| `↓` | Select next entry |
-| `Enter` | Boot selected entry |
-
-## Native Linux Boot Pipeline
-
-```mermaid
-flowchart TD
-    A["UEFI Firmware"] --> B["Runtime Initialization"]
-    B --> C["Storage Discovery"]
-    C --> D["Configuration Parsing"]
-    D --> E["Boot Manager"]
-    E --> F["Kernel and Initrd Loading"]
-    F --> G["Physical Memory Placement"]
-    G --> H["Boot Parameters"]
-    H --> I["Transition Page Tables"]
-    I --> J["Final Memory Map"]
-    J --> K["ExitBootServices"]
-    K --> L["Native Linux Handoff"]
-    L --> M["Linux Kernel"]
-```
+| ↑ | Previous entry |
+| ↓ | Next entry |
+| Enter | Boot selected entry |
+| Esc | Cancel automatic boot |
 
 ## Project Architecture
 
 | Directory | Responsibility |
 |---|---|
-| `src/boot/` | Boot management and execution |
+| `crates/sios-render/` | Graphics and framebuffer management |
+| `crates/sios-moonrise/` | Software composition |
+| `src/boot/` | Boot management |
 | `src/boot/config/` | Configuration parsing |
-| `src/boot/efi/` | EFI application execution |
-| `src/boot/storage/` | Storage and partition discovery |
+| `src/boot/efi/` | EFI execution |
+| `src/boot/storage/` | Storage discovery |
 | `src/boot/x86_64/` | Architecture-specific infrastructure |
 | `src/boot/x86_64/asm/` | Assembly routines |
 | `src/boot/x86_64/linux/` | Linux boot protocol |
-| `src/boot/x86_64/memory/` | Physical memory and paging |
-| `src/boot/x86_64/uefi/` | UEFI memory and firmware integration |
-| `src/firmware/` | Firmware protocol access |
-| `src/graphics/` | Graphics and display backends |
+| `src/boot/x86_64/memory/` | Memory management and paging |
+| `src/boot/x86_64/uefi/` | Firmware memory integration |
+| `src/firmware/` | Firmware protocols |
 | `src/input/` | Input processing |
-| `src/runtime/` | Runtime orchestration and text interface |
-| `src/runtime/native/` | Native kernel preparation |
-| `src/ui/` | Graphical interface and widgets |
+| `src/runtime/` | Runtime orchestration |
+| `src/runtime/native/` | Native Linux preparation |
+| `src/ui/` | Layout, scenes and widgets |
+| `src/tools/` | Signing utilities |
+| `tools/` | Build and release scripts |
 
 ## Building from Source
 
 ### Requirements
 
-- Rust with Rust 2024 edition support.
+- Current stable Rust toolchain.
 - Cargo.
 - Rustup.
 - x86_64 UEFI compilation target.
@@ -404,30 +286,48 @@ flowchart TD
 
 ```bash
 git clone https://github.com/sios-corporation/sios-bootloader.git
-
 cd sios-bootloader
 ```
 
-### Build
+### Install the target
 
 ```bash
 rustup target add x86_64-unknown-uefi
+```
 
+### Graphical build
+
+```bash
 cargo build --locked --release \
     --target x86_64-unknown-uefi \
     --bin sios-bootloader
 ```
 
-### Output
+### Text-only build
+
+```bash
+cargo build --locked --release \
+    --target x86_64-unknown-uefi \
+    --bin sios-bootloader \
+    --features force-tui
+```
+
+Both commands produce the same output path.
 
 ```text
 target/x86_64-unknown-uefi/release/sios-bootloader.efi
 ```
 
-### Run Tests
+### Release builds
 
 ```bash
-cargo test --locked --lib
+bash tools/release.sh
+```
+
+### Tests
+
+```bash
+cargo test --locked --workspace --all-features
 ```
 
 ## Documentation
@@ -439,22 +339,14 @@ cargo test --locked --lib
 
 ## Contributing
 
-Contributions, bug reports and hardware compatibility reports
-are welcome.
+Contributions, issue reports and hardware compatibility
+reports are welcome.
 
-When reporting a boot issue, include:
+When reporting a boot issue, include the bootloader version,
+hardware configuration, firmware version, selected boot target,
+display backend and relevant serial output.
 
-- SIOS Bootloader version.
-- Motherboard or device model.
-- Firmware version.
-- CPU and GPU.
-- Boot target.
-- Display backend, if known.
-- Relevant serial logs.
-- Steps required to reproduce the issue.
-
-Remove sensitive information from diagnostic logs
-before publishing them.
+Remove sensitive information before publishing diagnostic logs.
 
 ## Maintainer
 

@@ -1,0 +1,11 @@
+[package]
+name = "sios-render"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+uefi = {
+    version = "0.35",
+    features = ["alloc"],
+}

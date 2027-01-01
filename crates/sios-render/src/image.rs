@@ -65,31 +65,49 @@ impl<'pixels> Image<'pixels> {
             return;
         }
 
-        for dy in 0..destination.height {
-            let source_y = (u64::from(dy) * u64::from(self.height)) / u64::from(destination.height);
+        let width = u64::from(self.width);
 
-            let destination_y = destination.y as i64 + i64::from(dy);
+        let out = u64::from(destination.width);
 
-            let Ok(destination_y) = i32::try_from(destination_y) else {
-                continue;
-            };
+        let whole = width / out;
 
-            for dx in 0..destination.width {
-                let source_x =
-                    (u64::from(dx) * u64::from(self.width)) / u64::from(destination.width);
+        let fraction = width % out;
 
-                let destination_x = destination.x as i64 + i64::from(dx);
+        renderer.raster_rows(destination, |x, y, row| {
+            let dy = (y as i64 - i64::from(destination.y)) as u64;
 
-                let Ok(destination_x) = i32::try_from(destination_x) else {
-                    continue;
-                };
+            let sy = dy * u64::from(self.height) / u64::from(destination.height);
 
-                let Some(color) = self.get_pixel(source_x as u32, source_y as u32) else {
-                    continue;
-                };
+            let start = sy as usize * self.width as usize;
 
-                renderer.draw_pixel(destination_x, destination_y, color);
+            let source = &self.pixels[start..start + self.width as usize];
+
+            let dx = (x as i64 - i64::from(destination.x)) as u64;
+
+            if width == out {
+                for (dst, &src) in row.iter_mut().zip(&source[dx as usize..]) {
+                    super::framebuffer::blend(dst, src);
+                }
+
+                return;
             }
-        }
+
+            let mut sx = dx * width / out;
+
+            let mut phase = dx * width % out;
+
+            for dst in row {
+                super::framebuffer::blend(dst, source[sx as usize]);
+
+                sx += whole;
+
+                phase += fraction;
+
+                if phase >= out {
+                    phase -= out;
+                    sx += 1;
+                }
+            }
+        });
     }
 }

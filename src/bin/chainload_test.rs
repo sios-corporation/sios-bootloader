@@ -12,7 +12,7 @@ fn log(message: &str) {
 
 #[entry]
 fn main() -> Status {
-    log("SIOS Bootloader v0.1.0");
+    log(concat!("SIOS Bootloader v", env!("CARGO_PKG_VERSION")));
     log("");
     log("-----------------------------------");
 

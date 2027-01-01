@@ -91,7 +91,13 @@ fn layout_node<const MAX_NODES: usize>(
         return Err(LayoutError::TreeTooDeep);
     }
 
-    let style = *tree.element(id).map_err(LayoutError::Tree)?.style();
+    let element = tree.element(id).map_err(LayoutError::Tree)?;
+
+    if !element.is_visible() {
+        return Ok(());
+    }
+
+    let style = *element.style();
 
     result.set(id, rect)?;
 
@@ -165,13 +171,19 @@ fn layout_stack<const MAX_NODES: usize>(
     let mut fill_count = 0usize;
 
     for child in tree.children(parent).map_err(LayoutError::Tree)? {
+        let element = tree.element(child).map_err(LayoutError::Tree)?;
+
+        if !element.is_visible() {
+            continue;
+        }
+
         child_count += 1;
 
         if child_count > MAX_NODES {
             return Err(LayoutError::TreeTooDeep);
         }
 
-        let child_style = tree.element(child).map_err(LayoutError::Tree)?.style();
+        let child_style = element.style();
 
         let dimension = if vertical {
             child_style.height()
@@ -220,7 +232,13 @@ fn layout_stack<const MAX_NODES: usize>(
     let mut fill_index = 0usize;
 
     for child in tree.children(parent).map_err(LayoutError::Tree)? {
-        let child_style = *tree.element(child).map_err(LayoutError::Tree)?.style();
+        let element = tree.element(child).map_err(LayoutError::Tree)?;
+
+        if !element.is_visible() {
+            continue;
+        }
+
+        let child_style = *element.style();
 
         let (main_dimension, cross_dimension) = if vertical {
             (child_style.height(), child_style.width())

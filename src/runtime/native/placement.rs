@@ -100,6 +100,8 @@ pub(super) fn __sios_x86_64_place(
 
     params.set_acpi_rsdp_address(rsdp);
 
+    params.set_secure_boot_mode(request.secure_boot);
+
     let (initrd_address, initrd_size) = match &initrd {
         Some(placement) => (placement.address(), placement.image_size() as u64),
 

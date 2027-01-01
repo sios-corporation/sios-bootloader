@@ -1,6 +1,6 @@
 [package]
 name = "sios-bootloader"
-version = "2.2.0"
+version = "2.5.0"
 edition = "2024"
 authors = ["n3rz4s"]
 description = "An independent open-source x86_64 UEFI bootloader written in Rust"
@@ -9,7 +9,21 @@ keywords = ["bootloader", "uefi", "linux", "firmware", "x86_64"]
 categories = ["no-std", "embedded"]
 publish = false
 
+[workspace]
+resolver = "3"
+
+members = [
+    "crates/sios-render",
+    "crates/sios-moonrise",
+]
+
 [dependencies]
+sios-render = { path = "crates/sios-render" }
+sios-moonrise = { path = "crates/sios-moonrise" }
+
+sha2 = { version = "0.10.9", default-features = false }
+
+ed25519-dalek = { version = "2.2", default-features = false, features = ["zeroize"] }
 
 [target.'cfg(target_os = "uefi")'.dependencies.uefi]
 version = "0.35"
@@ -21,9 +35,11 @@ features = [
 
 [target.'cfg(not(target_os = "uefi"))'.dependencies.uefi]
 version = "0.35"
-features = [
-    "alloc",
-]
+features = ["alloc"]
+
+[target.'cfg(not(target_os = "uefi"))'.dependencies.zeroize]
+version = "1.8"
+optional = true
 
 [profile.release]
 opt-level = 3
@@ -40,9 +56,24 @@ panic = "abort"
 
 [features]
 default = []
+force-tui = []
+sign-tool = ["dep:zeroize"]
 chainload-test = []
+
+[[bin]]
+name = "sios-bootloader"
+path = "src/main.rs"
+test = false
+bench = false
 
 [[bin]]
 name = "chainload_test"
 path = "src/bin/chainload_test.rs"
 required-features = ["chainload-test"]
+test = false
+bench = false
+
+[[bin]]
+name = "sios-sign"
+path = "src/tools/sign.rs"
+required-features = ["sign-tool"]

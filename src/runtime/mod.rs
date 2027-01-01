@@ -6,6 +6,7 @@ mod error;
 mod events;
 mod menu;
 mod native;
+mod secure;
 mod tui;
 
 use core::convert::Infallible;
@@ -32,9 +33,13 @@ fn execute() -> RuntimeResult<Infallible> {
     let mut storage = StorageManager::discover()
         .map_err(|error| RuntimeError::new("Storage discovery failed", error.status()))?;
 
-    let manager = config::load(&mut storage)?;
+    let mode = secure::__sios_uefi_secure_boot()?;
 
-    let request = dispatch::run(manager, storage)?;
+    serial::write_line(format_args!("[UEFI] Secure Boot: {:?}", mode,));
+
+    let (manager, policy) = config::load(&mut storage, mode)?;
+
+    let request = dispatch::run(manager, storage, policy)?;
 
     native::boot(request)
 }

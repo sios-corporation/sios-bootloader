@@ -1,8 +1,11 @@
 use alloc::{string::String, vec::Vec};
 
-use crate::boot::{LinuxNativeTarget, StorageManager, StorageVolume};
+use crate::boot::{LinuxNativeTarget, SecureBootMode, StorageManager, StorageVolume};
 
-use crate::runtime::error::{RuntimeError, RuntimeResult};
+use crate::runtime::{
+    error::{RuntimeError, RuntimeResult},
+    secure::SecureBootManager,
+};
 
 const MAX_KERNEL_SIZE: usize = 128 * 1024 * 1024;
 
@@ -14,6 +17,8 @@ pub(in crate::runtime) struct NativeBootRequest {
     pub(super) initrd: Vec<u8>,
 
     pub(super) command_line: String,
+
+    pub(super) secure_boot: SecureBootMode,
 }
 
 fn read(volume: &mut StorageVolume, path: &str, limit: usize) -> RuntimeResult<Vec<u8>> {
@@ -38,6 +43,8 @@ impl NativeBootRequest {
     pub(in crate::runtime) fn load(
         storage: &mut StorageManager,
         target: &LinuxNativeTarget,
+        id: u32,
+        policy: &SecureBootManager,
     ) -> RuntimeResult<Self> {
         let kernel_path = target.kernel_path().as_str();
 
@@ -73,6 +80,8 @@ impl NativeBootRequest {
             initrd.extend_from_slice(&part);
         }
 
+        let secure_boot = policy.__sios_verify_native(target, id, &kernel, &initrd)?;
+
         let mut command_line = String::new();
 
         command_line
@@ -85,6 +94,7 @@ impl NativeBootRequest {
             kernel,
             initrd,
             command_line,
+            secure_boot,
         })
     }
 }

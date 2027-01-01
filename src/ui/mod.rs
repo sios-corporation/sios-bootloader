@@ -1,6 +1,7 @@
 pub mod element;
 pub mod layout;
-pub mod paint;
+mod paint;
+mod scene;
 pub mod style;
 pub mod tree;
 pub mod widgets;
@@ -13,6 +14,9 @@ pub use style::{Dimension, LayoutDirection, Style};
 
 pub use layout::{LayoutEngine, LayoutError, LayoutResult};
 
-pub use paint::{PaintError, paint, paint_region};
+pub use scene::{Ui, UiResult};
 
 pub use widgets::{Button, Label, List, Panel};
+
+#[cfg(test)]
+mod moon_tests;
